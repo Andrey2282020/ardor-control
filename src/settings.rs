@@ -19,13 +19,18 @@ fn path() -> Option<PathBuf> {
 
 impl Settings {
     pub fn load() -> Self {
-        path().and_then(|p| std::fs::read_to_string(p).ok()).map(|s| Self::parse(&s)).unwrap_or_default()
+        path()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|s| Self::parse(&s))
+            .unwrap_or_default()
     }
 
     fn parse(text: &str) -> Self {
         let mut s = Self::default();
         for line in text.lines() {
-            let Some((k, v)) = line.split_once('=') else { continue };
+            let Some((k, v)) = line.split_once('=') else {
+                continue;
+            };
             if k.trim() == "language" {
                 let v = v.trim();
                 s.language = (!v.is_empty() && v != "system").then(|| v.to_string());
@@ -35,7 +40,10 @@ impl Settings {
     }
 
     fn render(&self) -> String {
-        format!("language = {}\n", self.language.as_deref().unwrap_or("system"))
+        format!(
+            "language = {}\n",
+            self.language.as_deref().unwrap_or("system")
+        )
     }
 
     pub fn save(&self) {
@@ -55,10 +63,17 @@ mod tests {
 
     #[test]
     fn roundtrip() {
-        let s = Settings { language: Some("en".into()) };
+        let s = Settings {
+            language: Some("en".into()),
+        };
         assert_eq!(Settings::parse(&s.render()), s);
         let sys = Settings::default();
         assert_eq!(Settings::parse(&sys.render()), sys);
-        assert_eq!(Settings::parse("# мусор\nlanguage=ru\n").language.as_deref(), Some("ru"));
+        assert_eq!(
+            Settings::parse("# мусор\nlanguage=ru\n")
+                .language
+                .as_deref(),
+            Some("ru")
+        );
     }
 }

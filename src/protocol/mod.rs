@@ -1,8 +1,8 @@
-//! Протокол JM03 (Compx) мышей ARDOR GAMING (Edge Air Ultra, Rukh).
+//! Протокол JM03 (Compx) мыши ARDOR GAMING Impact PRO.
 
 pub mod buttons;
+pub mod color;
 pub mod dpi;
 pub mod eeprom;
-pub mod led;
 pub mod model;
 pub mod packet;

@@ -6,8 +6,8 @@ use crate::ui::icons;
 use crate::ui::mouse_view::{mouse_view, Place, Scene};
 use crate::ui::widgets::{page_header, reactive};
 use syngui::i18n::t;
-use syngui::t;
 use syngui::prelude::*;
+use syngui::t;
 use syngui::widgets::*;
 
 pub fn view(ctx: AppCtx) -> impl Widget {
@@ -26,9 +26,8 @@ pub fn view(ctx: AppCtx) -> impl Widget {
                 .child(
                     DecoratedBox::new()
                         .child(reactive(move || {
-                            let model = c_scheme.sink.edit.get().model;
                             let focus = c_scheme.focus_button.get();
-                            mouse_view(model, Place::Scheme, Scene::Buttons { focus }, 0)
+                            mouse_view(Place::Scheme, Scene::Buttons { focus }, 0)
                         }))
                         .class("card scheme-card"),
                 )
@@ -41,11 +40,15 @@ fn list(ctx: AppCtx) -> impl Widget {
     reactive(move || {
         let cfg = ctx.sink.edit.get();
         let snapshot = ctx.sink.snapshot.get_untracked();
-        let mut col = Column::new().gap(10.0).cross_axis_alignment(CrossAxisAlignment::Stretch);
+        let mut col = Column::new()
+            .gap(10.0)
+            .cross_axis_alignment(CrossAxisAlignment::Stretch);
         for (n, (label, slot)) in PHYSICAL.into_iter().enumerate() {
             let cur = cfg.buttons[slot];
-            let mut items: Vec<DropdownItem> =
-                ButtonAction::CHOICES.into_iter().map(|a| DropdownItem::new(a.id(), a.label())).collect();
+            let mut items: Vec<DropdownItem> = ButtonAction::CHOICES
+                .into_iter()
+                .map(|a| DropdownItem::new(a.id(), a.label()))
+                .collect();
             if let ButtonAction::Other(_) = cur {
                 items.push(DropdownItem::new(cur.id(), cur.label()));
             }
@@ -69,15 +72,19 @@ fn list(ctx: AppCtx) -> impl Widget {
                                     .cross_axis_alignment(CrossAxisAlignment::Center)
                                     .child(
                                         DecoratedBox::new()
-                                            .child(Center::new().child(Text::new((n + 1).to_string()).class("num-text")))
+                                            .child(Center::new().child(
+                                                Text::new((n + 1).to_string()).class("num-text"),
+                                            ))
                                             .class("num-badge"),
                                     )
                                     .child({
-                                        let mut info =
-                                            Column::new().gap(3.0).child(Text::new(t(label)).class("row-title"));
+                                        let mut info = Column::new()
+                                            .gap(3.0)
+                                            .child(Text::new(t(label)).class("row-title"));
                                         if changed {
                                             info = info.child(
-                                                Text::new(t!("изменено, не сохранено")).class("row-desc changed"),
+                                                Text::new(t!("изменено, не сохранено"))
+                                                    .class("row-desc changed"),
                                             );
                                         }
                                         info.class("grow")
@@ -93,7 +100,11 @@ fn list(ctx: AppCtx) -> impl Widget {
                                             }),
                                     ),
                             )
-                            .class(if changed { "btn-row btn-row-changed" } else { "btn-row" }),
+                            .class(if changed {
+                                "btn-row btn-row-changed"
+                            } else {
+                                "btn-row"
+                            }),
                     ),
             );
         }

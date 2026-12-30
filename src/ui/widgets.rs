@@ -16,7 +16,9 @@ pub fn page_header(title: &str, subtitle: &str) -> impl Widget {
 
 /// Карточка-секция с заголовком.
 pub fn card<M>(title: &str, hint: &str, body: impl IntoWidget<M>) -> impl Widget {
-    let mut head = Column::new().gap(3.0).child(Text::new(title).class("card-title"));
+    let mut head = Column::new()
+        .gap(3.0)
+        .child(Text::new(title).class("card-title"));
     if !hint.is_empty() {
         head = head.child(Text::new(hint).class("card-hint"));
     }
@@ -64,7 +66,7 @@ pub fn placeholder(link: Link) -> impl Widget {
         Link::NotFound => (
             icons::USB,
             t!("Приёмник не найден"),
-            t!("Вставьте 2.4G-приёмник или подключите мышь кабелем.\nПоддерживаются ARDOR GAMING Edge Air Ultra и Rukh.\nБез мыши интерфейс можно посмотреть так:  ardor-mouse --simulate"),
+            t!("Вставьте 2.4G-приёмник мыши ARDOR GAMING Impact PRO.\nБез мыши интерфейс можно посмотреть так:  ardor-mouse --simulate"),
             None,
         ),
         Link::NoAccess(path) => (
@@ -96,7 +98,11 @@ pub fn placeholder(link: Link) -> impl Widget {
         .child(Text::new(title).class("ph-title"))
         .child(Text::new(hint).class("ph-hint"));
     if let Some(code) = extra {
-        col = col.child(DecoratedBox::new().child(Text::new(code).selectable(true).class("code")).class("code-box"));
+        col = col.child(
+            DecoratedBox::new()
+                .child(Text::new(code).selectable(true).class("code"))
+                .class("code-box"),
+        );
     }
     Center::new().child(DecoratedBox::new().child(col).class("ph-card"))
 }

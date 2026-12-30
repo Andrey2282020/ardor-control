@@ -1,12 +1,10 @@
-//! Пакеты JM03 (Compx) — формат из RE `FUN_0044f0c0` / `FUN_0044e490` /
-//! `FUN_0044e7f0`, подтверждён на живом донгле 25a7:fa7c.
+//! Пакеты JM03 (Compx).
 //!
-//! Запрос — HID-репорт **0x08** (Usage Page 0xFF02, 16 байт данных): у Edge Air
-//! Ultra это feature report, у Rukh — output report (см. [`Model`]). Итого 17 байт
-//! вместе с Report ID:
+//! Запрос — output report **0x08** (Usage Page 0xFF02), вместе с Report ID
+//! 17 байт:
 //!
 //! ```text
-//! [0]  0x08        Report ID (а не «маркер пакета»!)
+//! [0]  0x08        Report ID
 //! [1]  cmd         код команды (0x07 запись EEPROM, 0x08 чтение, 0x04 батарея…)
 //! [2]  0x00
 //! [3]  addr_hi     адрес EEPROM (для прочих команд 0)
@@ -16,18 +14,13 @@
 //! [16] checksum    0x55 − Σ[0..16]
 //! ```
 //!
-//! Ответ — input report того же формата: у Edge Air Ultra с ID **0x09**
-//! (Usage Page 0xFF01), у Rukh — с тем же ID **0x08**:
+//! Ответ — input report с тем же ID:
 //! `[id][cmd][status][addr_hi][addr_lo][len][data×10][checksum]`,
 //! `status == 0` — успех.
-//!
-//! [`Model`]: super::model::Model
 
-/// Report ID запроса.
+/// Report ID запроса и ответа.
 pub const REPORT_ID: u8 = 0x08;
-/// Report ID ответа у Edge Air Ultra (у Rukh ответ приходит с [`REPORT_ID`]).
-pub const RESPONSE_ID: u8 = 0x09;
-/// Размер пакета с Report ID (`HidD_SetFeature(..., 0x11)`).
+/// Размер пакета с Report ID.
 pub const PACKET_SIZE: usize = 17;
 /// Инициализатор всех контрольных сумм JM03 ('U').
 pub const CHECKSUM_BASE: u8 = 0x55;
@@ -51,7 +44,7 @@ pub mod cmd {
     pub const FACTORY_RESET: u8 = 0x09;
     /// Событие от мыши без запроса: data[0] — битовая маска изменений
     /// (b0 DPI, b1 частота, b2 профиль, b3 индикатор DPI, b5 подсветка,
-    /// b6 батарея) — `CS_GetDeviceStatusChanged` в `HIDUsb.dll` Rukh.
+    /// b6 батарея).
     pub const STATUS_CHANGED: u8 = 0x0A;
     /// Номер текущего профиля.
     pub const CURRENT_PROFILE: u8 = 0x0E;
@@ -59,7 +52,10 @@ pub mod cmd {
     /// Команды, которые ничего не меняют в мыши, — только они разрешены
     /// в режиме `--read-only`.
     pub fn is_read_only(cmd: u8) -> bool {
-        matches!(cmd, CONNECT_STATUS | BATTERY | READ_EEPROM | CURRENT_PROFILE)
+        matches!(
+            cmd,
+            CONNECT_STATUS | BATTERY | READ_EEPROM | CURRENT_PROFILE
+        )
     }
 }
 
@@ -77,7 +73,10 @@ pub struct Packet(pub [u8; PACKET_SIZE]);
 impl Packet {
     /// Общий вид команды: `cmd`, адрес и до 10 байт данных.
     pub fn new(cmd: u8, addr: u16, data: &[u8]) -> Self {
-        assert!(data.len() <= MAX_DATA, "JM03: больше {MAX_DATA} байт в пакете");
+        assert!(
+            data.len() <= MAX_DATA,
+            "JM03: больше {MAX_DATA} байт в пакете"
+        );
         let mut buf = [0u8; PACKET_SIZE];
         buf[0] = REPORT_ID;
         buf[1] = cmd;
@@ -144,11 +143,11 @@ pub struct Response {
 }
 
 impl Response {
-    /// Разбирает сырой input report с Report ID ответа `id`. `None` — не ответ
+    /// Разбирает сырой input report. `None` — не ответ
     /// JM03 (например, отчёт клавиатуры/мультимедиа с того же интерфейса) или
     /// битая контрольная сумма.
-    pub fn parse(report: &[u8], id: u8) -> Option<Self> {
-        if report.len() < PACKET_SIZE || report[0] != id {
+    pub fn parse(report: &[u8]) -> Option<Self> {
+        if report.len() < PACKET_SIZE || report[0] != REPORT_ID {
             return None;
         }
         if report[PACKET_SIZE - 1] != checksum(&report[..PACKET_SIZE - 1]) {
@@ -165,10 +164,10 @@ impl Response {
         })
     }
 
-    /// Собирает ответ с Report ID `id` (для симулятора и тестов).
-    pub fn build(id: u8, cmd: u8, status: u8, addr: u16, data: &[u8]) -> [u8; PACKET_SIZE] {
+    /// Собирает ответ (для симулятора и тестов).
+    pub fn build(cmd: u8, status: u8, addr: u16, data: &[u8]) -> [u8; PACKET_SIZE] {
         let mut buf = [0u8; PACKET_SIZE];
-        buf[0] = id;
+        buf[0] = REPORT_ID;
         buf[1] = cmd;
         buf[2] = status;
         buf[3] = (addr >> 8) as u8;
@@ -196,16 +195,6 @@ pub fn to_hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    /// Живые ответы донгла 25a7:fa7c (сняты через hidraw).
-    const LIVE_BATTERY: [u8; 17] = [
-        0x09, 0x04, 0x00, 0x00, 0x00, 0x02, 0x28, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x1E,
-    ];
-    const LIVE_READ0: [u8; 17] = [
-        0x09, 0x08, 0x00, 0x00, 0x00, 0x0A, 0x01, 0x54, 0x06, 0x4F, 0x01, 0x54, 0x00, 0x55, 0x00,
-        0x55, 0x91,
-    ];
-
     #[test]
     fn report_id_and_size() {
         let p = Packet::simple(cmd::BATTERY);
@@ -217,7 +206,7 @@ mod tests {
 
     #[test]
     fn checksum_matches_re_formula() {
-        // FUN_0044f0c0: 'U' − Σ(чётные) − Σ(нечётные) по buf[0..16].
+        // Оригинальная утилита: 'U' − Σ(чётные) − Σ(нечётные) по buf[0..16].
         let p = Packet::write_eeprom(0x00A0, &[7, 0xFF, 0, 0xFF, 0x96, 0x96, 0x24]);
         let mut odd = 0u8;
         let mut even = 0u8;
@@ -246,39 +235,26 @@ mod tests {
     }
 
     #[test]
-    fn parses_live_responses() {
-        let r = Response::parse(&LIVE_BATTERY, RESPONSE_ID).unwrap();
-        assert_eq!(r.cmd, cmd::BATTERY);
-        assert_eq!(r.status, 0);
-        assert_eq!(r.payload(), &[40, 0]);
-
-        let r = Response::parse(&LIVE_READ0, RESPONSE_ID).unwrap();
-        assert_eq!(r.cmd, cmd::READ_EEPROM);
-        assert_eq!(r.payload()[..6], [0x01, 0x54, 0x06, 0x4F, 0x01, 0x54]);
+    fn parses_status_event() {
+        // Событие «сменилась ступень DPI», снято с приёмника Compx.
+        const DPI_PRESSED: [u8; 17] = [
+            0x08, 0x0A, 0x00, 0x00, 0x00, 0x0A, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x38,
+        ];
+        let r = Response::parse(&DPI_PRESSED).unwrap();
+        assert_eq!(r.cmd, cmd::STATUS_CHANGED);
+        assert_eq!(r.payload()[0], 0x01);
     }
 
     #[test]
     fn rejects_foreign_or_broken_reports() {
-        let mut bad = LIVE_BATTERY;
+        let mut bad = Response::build(cmd::BATTERY, 0, 0, &[40, 0]);
         bad[16] ^= 1;
-        assert!(Response::parse(&bad, RESPONSE_ID).is_none());
+        assert!(Response::parse(&bad).is_none());
         // отчёт boot-клавиатуры (ID 1) с того же интерфейса
-        assert!(Response::parse(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], RESPONSE_ID).is_none());
-    }
-
-    #[test]
-    fn rukh_status_changed_event() {
-        // Нажатие кнопки DPI на Rukh (hid-recorder, 3554:f53e): input 0x08,
-        // cmd 0x0A, data[0] = 0x01 — «сменилась ступень DPI».
-        const DPI_PRESSED: [u8; 17] = [
-            0x08, 0x0A, 0x00, 0x00, 0x00, 0x0A, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x38,
-        ];
-        let r = Response::parse(&DPI_PRESSED, REPORT_ID).unwrap();
-        assert_eq!(r.cmd, cmd::STATUS_CHANGED);
-        assert_eq!(r.payload()[0], 0x01);
-        // как ответ Edge (ID 0x09) этот отчёт не принимается
-        assert!(Response::parse(&DPI_PRESSED, RESPONSE_ID).is_none());
+        let mut foreign = [0u8; PACKET_SIZE];
+        foreign[0] = 1;
+        assert!(Response::parse(&foreign).is_none());
     }
 
     #[test]
@@ -292,7 +268,9 @@ mod tests {
 
     #[test]
     fn build_roundtrip() {
-        let raw = Response::build(RESPONSE_ID, cmd::BATTERY, 0, 0, &[40, 0]);
-        assert_eq!(raw, LIVE_BATTERY);
+        let raw = Response::build(cmd::BATTERY, 0, 0, &[40, 0]);
+        let r = Response::parse(&raw).unwrap();
+        assert_eq!((r.cmd, r.status), (cmd::BATTERY, 0));
+        assert_eq!(r.payload(), &[40, 0]);
     }
 }

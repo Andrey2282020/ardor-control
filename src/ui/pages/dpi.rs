@@ -1,7 +1,7 @@
 //! Страница DPI: ступени, значение, цвет индикатора, активная ступень.
 
-use crate::protocol::dpi::Sensor;
-use crate::protocol::led::Rgb;
+use crate::protocol::color::Rgb;
+use crate::protocol::{dpi, model};
 use crate::ui::app::AppCtx;
 use crate::ui::icons;
 use crate::ui::mouse_view::{mouse_view, Place, Scene};
@@ -12,8 +12,8 @@ use syngui::widgets::*;
 use syngui::CursorIcon;
 
 /// Быстрые значения; последнее — максимум сенсора.
-fn presets(sensor: Sensor) -> [u16; 6] {
-    [400, 800, 1600, 3200, 6400, sensor.max()]
+fn presets() -> [u16; 6] {
+    [400, 800, 1600, 3200, 6400, dpi::MAX]
 }
 
 /// Палитра быстрых цветов индикатора.
@@ -28,16 +28,7 @@ const PALETTE: [Rgb; 8] = [
     Rgb::new(255, 255, 255),
 ];
 
-/// Подпись под шкалой: сетка значений сенсора.
-fn grid_hint(sensor: Sensor) -> String {
-    match sensor {
-        Sensor::Pmw3370 => t!("шаг 50 до 10 000, дальше 100"),
-        Sensor::Paw3950 => t!("шаг 50"),
-    }
-}
-
 pub fn view(ctx: AppCtx) -> impl Widget {
-    let sensor = ctx.sink.edit.get_untracked().model.sensor();
     Column::new()
         .gap(18.0)
         .cross_axis_alignment(CrossAxisAlignment::Stretch)
@@ -45,7 +36,7 @@ pub fn view(ctx: AppCtx) -> impl Widget {
             "DPI",
             &t!(
                 "Ступени чувствительности сенсора {sensor}. Кнопка DPI на мыши переключает их по кругу.",
-                sensor = sensor.name()
+                sensor = model::SENSOR
             ),
         ))
         .child(card(
@@ -71,18 +62,29 @@ fn preview(ctx: AppCtx) -> impl Widget {
             let cfg = ctx.sink.edit.get();
             let i = ctx.sel_level.get().min(cfg.dpi_count as usize - 1);
             let lvl = cfg.dpi[i];
-            let key = (i as u64) << 32 | (lvl.color.r as u64) << 16 | (lvl.color.g as u64) << 8 | lvl.color.b as u64;
+            let key = (i as u64) << 32
+                | (lvl.color.r as u64) << 16
+                | (lvl.color.g as u64) << 8
+                | lvl.color.b as u64;
             Column::new()
                 .gap(10.0)
                 .cross_axis_alignment(CrossAxisAlignment::Center)
                 .child(Text::new(t!("Индикатор")).class("card-title"))
-                .child(mouse_view(cfg.model, Place::Preview, Scene::Dpi(lvl.color), key))
+                .child(mouse_view(Place::Preview, Scene::Dpi(lvl.color), key))
                 .child(
                     Row::new()
                         .gap(8.0)
                         .cross_axis_alignment(CrossAxisAlignment::Center)
-                        .child(swatch_dot(lvl.color.r, lvl.color.g, lvl.color.b, "level-dot"))
-                        .child(Text::new(t!("Ступень {n} · {dpi} DPI", n = i + 1, dpi = lvl.dpi)).class("preview-caption")),
+                        .child(swatch_dot(
+                            lvl.color.r,
+                            lvl.color.g,
+                            lvl.color.b,
+                            "level-dot",
+                        ))
+                        .child(
+                            Text::new(t!("Ступень {n} · {dpi} DPI", n = i + 1, dpi = lvl.dpi))
+                                .class("preview-caption"),
+                        ),
                 )
         }))
         .class("card preview-card")
@@ -92,9 +94,11 @@ fn levels_row(ctx: AppCtx) -> impl Widget {
     reactive(move || {
         let cfg = ctx.sink.edit.get();
         let count = cfg.dpi_count as usize;
-        let max = cfg.model.spec().max_dpi_stages;
+        let max = model::MAX_DPI_STAGES;
         let sel = ctx.sel_level.get().min(count - 1);
-        let mut row = Row::new().gap(10.0).cross_axis_alignment(CrossAxisAlignment::Stretch);
+        let mut row = Row::new()
+            .gap(10.0)
+            .cross_axis_alignment(CrossAxisAlignment::Stretch);
         for i in 0..count {
             let lvl = cfg.dpi[i];
             let active = i == cfg.dpi_active as usize;
@@ -102,7 +106,12 @@ fn levels_row(ctx: AppCtx) -> impl Widget {
             let mut head = Row::new()
                 .gap(6.0)
                 .cross_axis_alignment(CrossAxisAlignment::Center)
-                .child(swatch_dot(lvl.color.r, lvl.color.g, lvl.color.b, "level-dot"))
+                .child(swatch_dot(
+                    lvl.color.r,
+                    lvl.color.g,
+                    lvl.color.b,
+                    "level-dot",
+                ))
                 .child(Text::new(t!("Ступень {n}", n = i + 1)).class("level-name"));
             if active {
                 head = head.child(Icon::new(icons::STAR).class("level-star"));
@@ -155,7 +164,6 @@ fn levels_row(ctx: AppCtx) -> impl Widget {
 fn editor(ctx: AppCtx) -> impl Widget {
     reactive(move || {
         let cfg = ctx.sink.edit.get();
-        let sensor = cfg.model.sensor();
         let i = ctx.sel_level.get().min(cfg.dpi_count as usize - 1);
         let lvl = cfg.dpi[i];
         let is_active = i == cfg.dpi_active as usize;
@@ -183,7 +191,7 @@ fn editor(ctx: AppCtx) -> impl Widget {
         };
 
         let mut chips = Row::new().gap(8.0);
-        for p in presets(sensor) {
+        for p in presets() {
             let c = ctx.clone();
             chips = chips.child(
                 Button::new(p.to_string())
@@ -192,10 +200,16 @@ fn editor(ctx: AppCtx) -> impl Widget {
             );
         }
 
-        let mut palette = Row::new().gap(8.0).cross_axis_alignment(CrossAxisAlignment::Center);
+        let mut palette = Row::new()
+            .gap(8.0)
+            .cross_axis_alignment(CrossAxisAlignment::Center);
         for col in PALETTE {
             let c = ctx.clone();
-            let cls = if lvl.color == col { "color-swatch color-swatch-on" } else { "color-swatch" };
+            let cls = if lvl.color == col {
+                "color-swatch color-swatch-on"
+            } else {
+                "color-swatch"
+            };
             palette = palette.child(
                 GestureDetector::new()
                     .on_click(move || c.edit(|cfg| cfg.dpi[i].color = col))
@@ -232,21 +246,21 @@ fn editor(ctx: AppCtx) -> impl Widget {
             .child(
                 Slider::new()
                     .value(lvl.dpi as f32)
-                    .range(sensor.min() as f32, sensor.max() as f32)
-                    .step(50.0)
+                    .range(dpi::MIN as f32, dpi::MAX as f32)
+                    .step(f32::from(dpi::STEP))
                     .on_change(move |v| {
-                        let v = sensor.snap(v.round() as u16);
+                        let v = dpi::snap(v.round() as u16);
                         c_slider.edit(|c| c.dpi[i].dpi = v)
                     })
                     .class("dpi-slider"),
             )
             .child(
                 Row::new()
-                    .child(Text::new(sensor.min().to_string()).class("scale-label"))
+                    .child(Text::new(dpi::MIN.to_string()).class("scale-label"))
                     .child(DecoratedBox::new().class("grow"))
-                    .child(Text::new(grid_hint(sensor)).class("scale-label"))
+                    .child(Text::new(t!("шаг 50")).class("scale-label"))
                     .child(DecoratedBox::new().class("grow"))
-                    .child(Text::new(sensor.max().to_string()).class("scale-label")),
+                    .child(Text::new(dpi::MAX.to_string()).class("scale-label")),
             )
             .child(chips)
             .child(Text::new(t!("Цвет индикатора ступени")).class("field-label"))

@@ -1,4 +1,4 @@
 pub mod buttons;
 pub mod dpi;
-pub mod led;
+pub mod keyboard;
 pub mod sensor;

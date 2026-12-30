@@ -399,12 +399,9 @@ SystemWindowControls { color: var(--text); background-color: var(--surface-3); }
 
 /* ---------- живая мышь ---------- */
 
-.art-hero-edge { width: 200px; height: 125px; }
-.art-hero-rukh { width: 196px; height: 135px; }
-.art-preview-edge { width: 384px; height: 240px; }
-.art-preview-rukh { width: 348px; height: 240px; }
-.art-scheme-edge { width: 260px; height: 370px; }
-.art-scheme-rukh { width: 420px; height: 290px; }
+.art-scheme { width: 420px; height: 259px; }
+.art-preview { width: 152px; height: 240px; }
+.art-hero { width: 114px; height: 180px; }
 
 .hero-shadow {
     width: 130px;
@@ -421,3 +418,25 @@ SystemWindowControls { color: var(--text); background-color: var(--surface-3); }
     50% { box-shadow: 0 6px 26px rgba(255, 59, 78, 0.6); }
     100% { box-shadow: 0 6px 18px rgba(255, 59, 78, 0.25); }
 }
+
+/* ---------- клавиатура ---------- */
+
+.kb-key {
+    height: 33px;
+    border-radius: 6px;
+    background: var(--surface-3);
+    border: 1px solid var(--border-strong);
+}
+.kb-gap { height: 33px; }
+.kb-label { color: var(--text); font-size: 11px; }
+.kb-label-dark { color: #101216; }
+.kb-chip {
+    height: 36px;
+    min-width: 80px;
+    padding: 0px 12px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+}
+.kb-chip-on { background: var(--accent-soft); border: 1px solid var(--accent-line); }
+.kb-combo { width: 190px; }

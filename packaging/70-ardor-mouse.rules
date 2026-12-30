@@ -1,7 +1,5 @@
-# ARDOR GAMING — доступ к командному hidraw-интерфейсу мыши для вошедшего пользователя.
-# Edge Air Ultra: 2.4G-приёмник / кабель
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="25a7", ATTRS{idProduct}=="fa7c", TAG+="uaccess"
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="25a7", ATTRS{idProduct}=="fa7b", TAG+="uaccess"
-# Rukh: 2.4G-приёмник / кабель
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554", ATTRS{idProduct}=="f53e", TAG+="uaccess"
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554", ATTRS{idProduct}=="f53d", TAG+="uaccess"
+# Доступ к hidraw-интерфейсам для вошедшего пользователя (без sudo).
+# Мышь ARDOR GAMING Impact PRO, 2.4G-приёмник
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554", ATTRS{idProduct}=="f53c", TAG+="uaccess"
+# Клавиатура ARDOR GAMING Blade PRO
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0416", ATTRS{idProduct}=="b23c", TAG+="uaccess"

@@ -6,11 +6,11 @@ pub mod sim;
 use crate::protocol::eeprom::Region;
 #[cfg(test)]
 use crate::protocol::eeprom::{DecodeWarnings, DeviceConfig};
-use crate::protocol::model::Model;
+use crate::protocol::model;
 use crate::protocol::packet::{cmd, to_hex, Packet, Response, MAX_DATA};
 use std::fmt;
-use syngui::t;
 use std::time::{Duration, Instant};
+use syngui::t;
 
 /// Сколько ждать ответ (оригинал: 50 × 20 мс).
 const RESPONSE_TIMEOUT: Duration = Duration::from_millis(1000);
@@ -27,11 +27,18 @@ pub enum Error {
     Permission(String),
     Io(std::io::Error),
     /// Устройство не ответило (для беспроводной мыши — обычно спит).
-    Timeout { cmd: u8 },
+    Timeout {
+        cmd: u8,
+    },
     /// Устройство ответило ошибкой.
-    Rejected { cmd: u8, status: u8 },
+    Rejected {
+        cmd: u8,
+        status: u8,
+    },
     /// Режим `--read-only`: команда изменила бы мышь и не отправлена.
-    ReadOnly { cmd: u8 },
+    ReadOnly {
+        cmd: u8,
+    },
 }
 
 impl fmt::Display for Error {
@@ -42,10 +49,16 @@ impl fmt::Display for Error {
             Error::Permission(p) => t!("нет доступа к {path} — установите udev-правило", path = p),
             Error::Io(e) => t!("ошибка ввода-вывода: {error}", error = e),
             Error::ReadOnly { cmd } => {
-                t!("режим только чтения: команда {cmd} не отправлена", cmd = cmd_hex(cmd))
+                t!(
+                    "режим только чтения: команда {cmd} не отправлена",
+                    cmd = cmd_hex(cmd)
+                )
             }
             Error::Timeout { cmd } => {
-                t!("мышь не ответила на команду {cmd} — пошевелите ей", cmd = cmd_hex(cmd))
+                t!(
+                    "мышь не ответила на команду {cmd} — пошевелите ей",
+                    cmd = cmd_hex(cmd)
+                )
             }
             Error::Rejected { cmd, status } => t!(
                 "мышь отклонила команду {cmd} (статус {status})",
@@ -67,8 +80,6 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 /// Низкоуровневый канал: отправка команды (report 0x08) и чтение input reports.
 pub trait Transport: Send {
-    /// Мышь на том конце — от неё зависят формат обмена и разбор памяти.
-    fn model(&self) -> Model;
     fn send(&mut self, pkt: &Packet) -> Result<()>;
     /// Следующий input report или `None` по таймауту.
     fn read_report(&mut self, timeout: Duration) -> Result<Option<Vec<u8>>>;
@@ -92,7 +103,11 @@ pub struct Device {
 
 impl Device {
     pub fn new(t: Box<dyn Transport>) -> Self {
-        Self { t, trace: std::env::var_os("ARDOR_TRACE").is_some(), read_only: false }
+        Self {
+            t,
+            trace: std::env::var_os("ARDOR_TRACE").is_some(),
+            read_only: false,
+        }
     }
 
     /// Запретить всё, кроме чтения ([`cmd::is_read_only`]).
@@ -105,16 +120,11 @@ impl Device {
         self.t.name()
     }
 
-    pub fn model(&self) -> Model {
-        self.t.model()
-    }
-
     /// Отправить команду и дождаться ответа с тем же кодом (3 попытки).
     pub fn transact(&mut self, pkt: &Packet) -> Result<Response> {
         if self.read_only && !cmd::is_read_only(pkt.cmd()) {
             return Err(Error::ReadOnly { cmd: pkt.cmd() });
         }
-        let response_id = self.t.model().spec().response_id;
         let mut last = Error::Timeout { cmd: pkt.cmd() };
         for _ in 0..RETRIES {
             // Сбросить накопившиеся отчёты (клавиатура/мультимедиа того же интерфейса).
@@ -130,16 +140,23 @@ impl Device {
                     last = Error::Timeout { cmd: pkt.cmd() };
                     break;
                 }
-                let Some(raw) = self.t.read_report(left)? else { continue };
+                let Some(raw) = self.t.read_report(left)? else {
+                    continue;
+                };
                 if self.trace {
                     eprintln!("<- {}", to_hex(&raw));
                 }
-                let Some(r) = Response::parse(&raw, response_id) else { continue };
+                let Some(r) = Response::parse(&raw) else {
+                    continue;
+                };
                 if r.cmd != pkt.cmd() {
                     continue;
                 }
                 if r.status != 0 {
-                    last = Error::Rejected { cmd: r.cmd, status: r.status };
+                    last = Error::Rejected {
+                        cmd: r.cmd,
+                        status: r.status,
+                    };
                     break;
                 }
                 return Ok(r);
@@ -186,15 +203,14 @@ impl Device {
 
     /// Сырой образ профиля — столько байт, сколько читает оригинальная утилита.
     pub fn read_profile(&mut self) -> Result<Vec<u8>> {
-        let len = self.model().spec().profile_len;
-        self.read_eeprom(0, len)
+        self.read_eeprom(0, model::PROFILE_LEN)
     }
 
     /// Прочитать и разобрать весь профиль.
     #[cfg(test)]
     pub fn read_config(&mut self) -> Result<(DeviceConfig, DecodeWarnings)> {
         let mem = self.read_profile()?;
-        Ok(DeviceConfig::decode(&mem, self.model()))
+        Ok(DeviceConfig::decode(&mem))
     }
 
     /// Записать изменённые участки. `progress(i, n, name)` — перед каждым.
@@ -216,22 +232,16 @@ mod tests {
     use super::sim::SimTransport;
     use super::*;
     use crate::protocol::eeprom::PollingRate;
-    use crate::protocol::led::LedMode;
 
     fn sim_device() -> Device {
         Device::new(Box::new(SimTransport::new()))
-    }
-
-    fn sim_rukh() -> Device {
-        Device::new(Box::new(SimTransport::with_model(Model::Rukh)))
     }
 
     #[test]
     fn status_commands() {
         let mut d = sim_device();
         assert!(d.is_connected().unwrap());
-        let b = d.battery().unwrap();
-        assert!(b.percent <= 100);
+        assert!(d.battery().unwrap().percent <= 100);
     }
 
     #[test]
@@ -242,14 +252,13 @@ mod tests {
 
         let mut cfg = orig.clone();
         cfg.polling = PollingRate::Hz500;
-        cfg.dpi[3].dpi = 12_300;
-        cfg.led.mode = LedMode::Neon;
-        cfg.debounce_ms = 8;
+        cfg.dpi[1].dpi = 26_000;
+        cfg.debounce_ms = 2;
         let regions = cfg.changed_regions(&orig);
-        assert_eq!(regions.len(), 4);
-        let mut seen = Vec::new();
-        d.write_regions(&regions, |_, _, n| seen.push(n.to_string())).unwrap();
-        assert_eq!(seen.len(), 4);
+        assert_eq!(regions.len(), 3);
+        let mut seen = 0;
+        d.write_regions(&regions, |_, _, _| seen += 1).unwrap();
+        assert_eq!(seen, 3);
 
         let (back, warn) = d.read_config().unwrap();
         assert!(warn.is_empty(), "{warn:?}");
@@ -257,33 +266,21 @@ mod tests {
     }
 
     #[test]
-    fn rukh_read_modify_write_cycle() {
-        let mut d = sim_rukh();
-        let (orig, warn) = d.read_config().unwrap();
-        assert!(warn.is_empty(), "{warn:?}");
-        assert_eq!(orig.model, Model::Rukh);
-
-        let mut cfg = orig.clone();
-        cfg.dpi[1].dpi = 26_000;
-        cfg.debounce_ms = 2;
-        d.write_regions(&cfg.changed_regions(&orig), |_, _, _| {}).unwrap();
-        let (back, _) = d.read_config().unwrap();
-        assert_eq!(back, cfg);
-    }
-
-    #[test]
     fn read_only_blocks_writes_before_sending() {
-        let mut d = sim_rukh().read_only(true);
+        let mut d = sim_device().read_only(true);
         assert!(d.read_config().is_ok());
         assert!(d.battery().is_ok());
-        assert!(matches!(d.write_eeprom(0x0C, &[1, 2]), Err(Error::ReadOnly { cmd: 0x07 })));
+        assert!(matches!(
+            d.write_eeprom(0x0C, &[1, 2]),
+            Err(Error::ReadOnly { cmd: 0x07 })
+        ));
         assert!(matches!(
             d.transact(&Packet::simple(cmd::FACTORY_RESET)),
             Err(Error::ReadOnly { cmd: 0x09 })
         ));
         // в память симулятора ничего не попало
         let (cfg, _) = d.read_config().unwrap();
-        assert_eq!(cfg, DeviceConfig::factory(Model::Rukh));
+        assert_eq!(cfg, DeviceConfig::default());
     }
 
     #[test]
@@ -292,6 +289,9 @@ mod tests {
         sim.asleep = true;
         let mut d = Device::new(Box::new(sim));
         assert!(!d.is_connected().unwrap());
-        assert!(matches!(d.read_eeprom(0, 2), Err(Error::Timeout { cmd: 0x08 })));
+        assert!(matches!(
+            d.read_eeprom(0, 2),
+            Err(Error::Timeout { cmd: 0x08 })
+        ));
     }
 }

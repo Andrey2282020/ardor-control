@@ -2,16 +2,15 @@
 name = "ardor_mouse"
 version = "0.3.0"
 edition = "2021"
-description = "Linux configuration tool for ARDOR GAMING mice (Edge Air Ultra, Rukh)"
+description = "Linux configuration tool for the ARDOR GAMING Impact PRO mouse and Blade PRO keyboard"
 license = "MIT"
-repository = "https://github.com/VitaminDB/ardor-mouse"
 
 [[bin]]
 name = "ardor_mouse"
 path = "src/main.rs"
 
 [package.metadata.syngui]
-name = "ARDOR Mouse"
+name = "ARDOR Control"
 id = "io.github.vitamindb.ardormouse"
 icon = "assets/icon/ardor-mouse.svg"
 icons_png = "assets/icon/ardor-mouse-{size}.png"
