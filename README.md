@@ -28,6 +28,7 @@
 
 - 13 эффектов подсветки: яркость, скорость, цвета, направление;
 - раскраска отдельных клавиш, цвета сохраняются в самой клавиатуре (режим Fn+End);
+- анимированный показ на экране того, что отправлено в клавиатуру;
 - проверка соответствия клавиш на схеме.
 
 Переназначение клавиш клавиатуры и макросы не поддерживаются: протокол неизвестен.
@@ -51,26 +52,33 @@
 Нужны свежий стабильный Rust и графический стек (Vulkan или OpenGL, Wayland или X11).
 
 ```bash
-cargo build --release
-sudo install -Dm644 packaging/70-ardor-mouse.rules /etc/udev/rules.d/70-ardor-mouse.rules
-sudo udevadm control --reload-rules && sudo udevadm trigger
-./target/release/ardor_mouse
+./install.sh
 ```
 
-После установки правила переподключите приёмник и клавиатуру.
+Скрипт собирает программу, кладёт её в `~/.local` (появится в меню приложений как
+**ARDOR Control**) и ставит udev-правило — на этом шаге спросит пароль `sudo`.
+После этого переподключите приёмник и клавиатуру. Удалить: `./install.sh --uninstall`.
+
+Запустить без установки:
+
+```bash
+cargo run --release
+```
 
 ## Командная строка
 
+После установки команда называется `ardor-mouse`; в сборочной папке — `./target/release/ardor_mouse`.
+
 ```text
-ardor_mouse                        окно настройки
-ardor_mouse --simulate             демо-режим без устройств
-ardor_mouse --read-only            ничего не записывать в устройства
-ardor_mouse --probe                прочитать и проверить профиль мыши
-ardor_mouse --probe --write-test   то же и пробная запись с откатом
-ardor_mouse --probe-keyboard       найти клавиатуру и показать прошивку
-ardor_mouse --dump FILE            сохранить образ памяти мыши
-ardor_mouse --lang ru|en           язык на один запуск
-ARDOR_TRACE=1 ardor_mouse          печатать пакеты обмена
+ardor-mouse                        окно настройки
+ardor-mouse --simulate             демо-режим без устройств
+ardor-mouse --read-only            ничего не записывать в устройства
+ardor-mouse --probe                прочитать и проверить профиль мыши
+ardor-mouse --probe --write-test   то же и пробная запись с откатом
+ardor-mouse --probe-keyboard       найти клавиатуру и показать прошивку
+ardor-mouse --dump FILE            сохранить образ памяти мыши
+ardor-mouse --lang ru|en           язык на один запуск
+ARDOR_TRACE=1 ardor-mouse          печатать пакеты обмена
 ```
 
 ## Как это устроено

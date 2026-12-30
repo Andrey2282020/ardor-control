@@ -205,3 +205,9 @@
 "Эквалайзер" = "Equalizer"
 "Диагональная волна" = "Diagonal wave"
 "Эффект «По клавишам»: «Применить» записывает раскраску в память клавиатуры (Fn + End)." = "“Per key” effect: “Apply” stores the colours in keyboard memory (Fn + End)."
+
+# предпросмотр
+"Проверка клавиш: щёлкайте по клавишам." = "Key test: click the keys."
+"Предпросмотр: ещё не применено." = "Preview: not applied yet."
+"Последнее, что отправило приложение. Изменения через Fn отсюда не видны, анимация примерная." = "The last settings sent by the app. Changes made with Fn are not visible here; the animation is approximate."
+"Приложение ещё ничего не отправляло: что горит на клавиатуре сейчас, неизвестно." = "The app has not sent anything yet, so what the keyboard shows now is unknown."

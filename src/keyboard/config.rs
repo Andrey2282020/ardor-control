@@ -216,6 +216,11 @@ impl Config {
         c
     }
 
+    /// Есть ли сохранённый выбор: без него неизвестно, что горит на клавиатуре.
+    pub fn exists() -> bool {
+        path().is_some_and(|p| p.is_file())
+    }
+
     pub fn load() -> Self {
         path()
             .and_then(|p| std::fs::read_to_string(p).ok())

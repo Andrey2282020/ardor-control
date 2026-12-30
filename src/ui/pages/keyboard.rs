@@ -5,6 +5,7 @@ use crate::keyboard::layout::{keys, Key, KEYS, ROWS};
 use crate::keyboard::worker::Link;
 use crate::protocol::color::Rgb;
 use crate::ui::app::AppCtx;
+use crate::ui::keyboard_view::{self, QUARTER};
 use crate::ui::widgets::{
     card, labeled, page_header, reactive, reactive_box, setting_row, swatch_dot,
 };
@@ -26,9 +27,6 @@ const PALETTE: [Rgb; 10] = [
     Rgb::new(255, 255, 255),
     Rgb::new(0, 0, 0),
 ];
-
-/// Ширина четверти клавиши, px.
-const QUARTER: u8 = 9;
 
 pub fn view(ctx: AppCtx) -> impl Widget {
     let c_status = ctx.clone();
@@ -112,60 +110,72 @@ fn chip(label: String, on: bool, click: impl FnMut() + Send + 'static) -> impl W
         )
 }
 
-/// Цвет, которым клавиша нарисована на экране.
-fn shown_color(cfg: &Config, index: usize) -> Rgb {
-    match cfg.effect {
-        Effect::Custom => cfg.keys[index],
-        _ => cfg.color,
-    }
-}
-
-fn keycap(ctx: &AppCtx, key: &'static Key, index: usize, color: Rgb) -> impl Widget {
+/// Клавиша: прозрачная, цвет рисует холст под ней.
+fn keycap(ctx: &AppCtx, key: &'static Key, index: usize) -> impl Widget {
     let c = ctx.clone();
-    let light = u32::from(color.r) * 3 + u32::from(color.g) * 6 + u32::from(color.b) > 1300;
-    let dark = color.r == 0 && color.g == 0 && color.b == 0;
-    let mut face = DecoratedBox::new()
-        .child(Center::new().child(Text::new(key.label).class(if light {
-            "kb-label kb-label-dark"
-        } else {
-            "kb-label"
-        })))
+    let face = DecoratedBox::new()
+        .child(Center::new().child(Text::new(key.label).class("kb-label")))
         .class("kb-key")
         .style("width", f32::from(key.width * QUARTER) - 3.0);
-    if !dark {
-        face = face.style(
-            "background-color",
-            Color::from_srgb(color.r, color.g, color.b, 1.0),
-        );
-    }
     GestureDetector::new()
         .on_click(move || c.click_key(index))
         .cursor(CursorIcon::Pointer)
         .child(face)
 }
 
+fn keycaps(ctx: &AppCtx) -> impl Widget {
+    let mut column = Column::new().gap(3.0);
+    let mut index = 0;
+    for row in ROWS {
+        let mut line = Row::new().gap(3.0);
+        for key in row {
+            if key.gap > 0 {
+                line = line.child(
+                    DecoratedBox::new()
+                        .class("kb-gap")
+                        .style("width", f32::from(key.gap * QUARTER) - 3.0),
+                );
+            }
+            line = line.child(keycap(ctx, key, index));
+            index += 1;
+        }
+        column = column.child(line);
+    }
+    debug_assert_eq!(index, KEYS);
+    column
+}
+
+/// Что показывает схема клавиш.
+fn caption(ctx: &AppCtx, cfg: &Config) -> String {
+    if ctx.key_test.get() {
+        t!("Проверка клавиш: щёлкайте по клавишам.")
+    } else if *cfg != ctx.keyboard.applied.get() {
+        t!("Предпросмотр: ещё не применено.")
+    } else if ctx.keyboard.known.get() {
+        t!("Последнее, что отправило приложение. Изменения через Fn отсюда не видны, анимация примерная.")
+    } else {
+        t!("Приложение ещё ничего не отправляло: что горит на клавиатуре сейчас, неизвестно.")
+    }
+}
+
 fn board(ctx: AppCtx) -> impl Widget {
     reactive(move || {
         let cfg = ctx.keyboard.edit.get();
-        let mut column = Column::new().gap(3.0);
-        let mut index = 0;
-        for row in ROWS {
-            let mut line = Row::new().gap(3.0);
-            for key in row {
-                if key.gap > 0 {
-                    line = line.child(
-                        DecoratedBox::new()
-                            .class("kb-gap")
-                            .style("width", f32::from(key.gap * QUARTER) - 3.0),
-                    );
-                }
-                line = line.child(keycap(&ctx, key, index, shown_color(&cfg, index)));
-                index += 1;
-            }
-            column = column.child(line);
-        }
-        debug_assert_eq!(index, KEYS);
-        column
+        let text = caption(&ctx, &cfg);
+        let glow: Box<dyn Widget> = if ctx.key_test.get() {
+            Box::new(keyboard_view::glow(|_| [Rgb::default(); KEYS], false))
+        } else {
+            let moving = !matches!(cfg.effect, Effect::Static | Effect::Custom);
+            let cfg = cfg.clone();
+            Box::new(keyboard_view::glow(
+                move |t| keyboard_view::colors(&cfg, t),
+                moving,
+            ))
+        };
+        Column::new()
+            .gap(12.0)
+            .child(Stack::new().children(vec![glow]).child(keycaps(&ctx)))
+            .child(Text::new(text).class("row-desc"))
     })
 }
 

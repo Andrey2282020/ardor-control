@@ -46,6 +46,8 @@ pub struct Sink {
     /// Что отправлено в клавиатуру (или сохранено с прошлого запуска).
     pub applied: RwSignal<Config>,
     pub busy: RwSignal<bool>,
+    /// Приложение знает, что отправляло в клавиатуру (сейчас или раньше).
+    pub known: RwSignal<bool>,
     /// Итог последней операции: (успех, текст).
     pub notice: RwSignal<Option<(bool, String)>>,
 }
@@ -58,6 +60,7 @@ impl Sink {
             edit: use_signal(cfg.clone()),
             applied: use_signal(cfg),
             busy: use_signal(false),
+            known: use_signal(Config::exists()),
             notice: use_signal(None),
         }
     }
@@ -120,6 +123,7 @@ fn run(sink: Sink, simulate: bool, read_only: bool, rx: Receiver<Job>) {
                 match result {
                     Ok(()) if save => {
                         sink.applied.set((*cfg).clone());
+                        sink.known.set(true);
                         // симулятор не должен затирать настоящие настройки
                         let saved = if simulate { Ok(()) } else { cfg.save() };
                         sink.notice.set(Some(match saved {

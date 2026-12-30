@@ -424,12 +424,11 @@ SystemWindowControls { color: var(--text); background-color: var(--surface-3); }
 .kb-key {
     height: 33px;
     border-radius: 6px;
-    background: var(--surface-3);
+    background: rgba(255, 255, 255, 0.05);
     border: 1px solid var(--border-strong);
 }
 .kb-gap { height: 33px; }
 .kb-label { color: var(--text); font-size: 11px; }
-.kb-label-dark { color: #101216; }
 .kb-chip {
     height: 36px;
     min-width: 80px;
